@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q17 · Pyramid VABCD Interactive 3D Solution</title>
+
+  <!-- Tailwind CSS for responsive layout and crisp design tokens -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter (Latin) + Noto Sans TC (Traditional Chinese) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX for publication-grade LaTeX math typesetting -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <!-- Three.js r128 for 3D geometry & camera math -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --font-ui: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+    }
+
+    html, body {
+      font-family: var(--font-ui);
+      background: linear-gradient(135deg, #f1f5f9 0%, #eef2ff 50%, #f8fafc 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Blueprint studio gradient behind the 3D viewport */
+    #canvas-wrapper {
+      background:
+        radial-gradient(circle at 25% 20%, rgba(99, 102, 241, 0.08), transparent 55%),
+        radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.08), transparent 55%),
+        linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+
+    #canvas-wrapper:active {
+      cursor: grabbing;
+    }
+
+    /* Crisp subtle blueprint grid overlay */
+    .blueprint-grid {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* Floating 3D vertex labels */
+    .vertex-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1;
+      padding: 3px 6px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      transition: opacity 0.2s ease, transform 0.15s ease;
+      will-change: left, top, opacity;
+    }
+
+    /* KaTeX display tweaks for mobile friendliness */
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.35rem 0;
+      margin: 0.45rem 0 !important;
+      max-width: 100%;
+    }
+    .katex {
+      font-size: 1.03em;
+    }
+
+    /* Custom range slider for cut-off separation */
+    input[type="range"].cut-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #4f46e5 0%, #10b981 100%);
+      outline: none;
+    }
+    input[type="range"].cut-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #4f46e5;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].cut-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].cut-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #4f46e5;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+      cursor: pointer;
+    }
+
+    /* Active solution step highlight ring */
+    .step-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+    .step-card:hover {
+      transform: translateY(-1px);
+    }
+    .step-card.active-step {
+      border-color: #4f46e5;
+      background-color: #ffffff;
+      box-shadow: 0 10px 26px -6px rgba(79, 70, 229, 0.2), 0 0 0 2px rgba(79, 70, 229, 0.15);
+    }
+
+    /* SVG gentle dash animation */
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .svg-dash-flow {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 2s linear infinite;
+    }
+
+    /* Subtle pulse for angle arc badge */
+    @keyframes softPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    .pulse-soft {
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+
+    /* Toast notification */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-900 antialiased">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-200">
+          <!-- Minimal pyramid SVG icon -->
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <polygon points="8,3 3,18 14,20 21,15" opacity="0.25" fill="currentColor"></polygon>
+            <line x1="8" y1="3" x2="3" y2="18"></line>
+            <line x1="8" y1="3" x2="14" y2="20"></line>
+            <line x1="8" y1="3" x2="21" y2="15"></line>
+            <line x1="3" y1="18" x2="14" y2="20"></line>
+            <line x1="14" y1="20" x2="21" y2="15"></line>
+            <line x1="3" y1="18" x2="21" y2="15" stroke-dasharray="2.5 2.5" opacity="0.6"></line>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-200" id="q-badge">Q17</span>
+            <h1 class="truncate text-base font-extrabold tracking-tight text-slate-900 sm:text-lg" id="app-title">
+              Solid Pyramid VABCD · Interactive Solver
+            </h1>
+          </div>
+          <p class="truncate text-xs text-slate-500" id="app-subtitle">
+            Exact-scale 3D geometry · Step-by-step LaTeX · Interactive Cut Animation
+          </p>
+        </div>
+      </div>
+
+      <!-- Action Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Play / Stop Guided Walkthrough -->
+        <button id="btn-walkthrough" type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-100 active:scale-95 sm:text-sm">
+          <svg id="icon-walk-play" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+          <span id="lbl-walkthrough">Walkthrough</span>
+        </button>
+
+        <!-- Copy Summary Button -->
+        <button id="btn-copy" type="button" title="Copy final answers"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95 sm:text-sm">
+          <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span id="lbl-copy" class="hidden sm:inline">Copy</span>
+        </button>
+
+        <!-- Language Switcher: English / Traditional Chinese -->
+        <button id="btn-lang" type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 active:scale-95 sm:text-sm">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+          <span id="lbl-lang">繁體中文</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-6">
+
+    <!-- Problem Statement Card -->
+    <section class="mb-5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div class="space-y-2 text-sm leading-relaxed text-slate-700 sm:text-[15px]">
+          <p id="problem-stem"></p>
+          <div class="grid gap-2 pt-1 sm:grid-cols-2">
+            <div class="rounded-xl border border-indigo-100 bg-indigo-50/60 px-3.5 py-2.5 text-slate-800" id="problem-part-a"></div>
+            <div class="rounded-xl border border-emerald-100 bg-emerald-50/60 px-3.5 py-2.5 text-slate-800" id="problem-part-b"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Grid: 3D Visualizer (Sticky on Desktop) + Step-by-Step Solution -->
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+
+      <!-- Left Column: Interactive 3D Canvas & Controls -->
+      <section class="lg:col-span-6 lg:sticky lg:top-20 space-y-3">
+        <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-md shadow-slate-200/60">
+
+          <!-- Canvas Top Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/90 px-3 py-2.5 sm:px-4">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-sm shadow-emerald-300"></span>
+              <span class="text-xs font-bold text-slate-700 sm:text-sm" id="canvas-title">Interactive 3D Model</span>
+              <span id="engine-badge" class="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600">3D</span>
+            </div>
+
+            <!-- Zoom & Auto-Rotate Quick Actions -->
+            <div class="flex items-center gap-1.5">
+              <button id="btn-autorotate" type="button" title="Toggle Auto-Rotate"
+                class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 active:scale-95">
+                <span id="lbl-orbit">Orbit</span>
+              </button>
+              <button id="btn-zoom-in" type="button" title="Zoom In"
+                class="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:bg-slate-100 active:scale-95">+</button>
+              <button id="btn-zoom-out" type="button" title="Zoom Out"
+                class="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:bg-slate-100 active:scale-95">−</button>
+              <button id="btn-reset-view" type="button" title="Reset Camera"
+                class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 active:scale-95">
+                <span id="lbl-reset">Reset</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3D Viewport Wrapper -->
+          <div id="canvas-wrapper" class="blueprint-grid relative h-[320px] w-full overflow-hidden sm:h-[390px] lg:h-[430px]">
+            <canvas id="three-canvas" class="block h-full w-full"></canvas>
+
+            <!-- Floating HTML Vertex Labels Layer -->
+            <div id="labels-layer" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+
+            <!-- Live Focus Info Chip (Top-Left inside viewport) -->
+            <div id="focus-chip" class="pointer-events-none absolute left-3 top-3 max-w-[82%] rounded-xl border border-white/80 bg-white/88 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-sm">
+              <span id="focus-chip-text">Overview: Solid Pyramid VABCD</span>
+            </div>
+
+            <!-- Interaction Hint (Bottom-Right inside viewport) -->
+            <div class="pointer-events-none absolute bottom-2.5 right-3 rounded-lg bg-slate-900/65 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-sm" id="canvas-hint">
+              Drag to rotate · Scroll / pinch to zoom
+            </div>
+
+            <!-- Legend Pills (Bottom-Left inside viewport) -->
+            <div class="pointer-events-none absolute bottom-2.5 left-3 flex flex-wrap gap-1.5">
+              <span class="inline-flex items-center gap-1 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 shadow-sm">
+                <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
+                <span id="legend-vab">ΔVAB</span>
+              </span>
+              <span class="inline-flex items-center gap-1 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 shadow-sm">
+                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                <span id="legend-pqnm">PQNM</span>
+              </span>
+              <span class="inline-flex items-center gap-1 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 shadow-sm">
+                <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                <span id="legend-cut">PBCQNM</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Controls Footer inside Card -->
+          <div class="space-y-3 border-t border-slate-100 bg-white px-3.5 py-3.5 sm:px-4">
+
+            <!-- View Presets Row -->
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-preset="overview" class="preset-btn rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 active:scale-95"></button>
+              <button type="button" data-preset="cutview" class="preset-btn rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 active:scale-95"></button>
+              <button type="button" data-preset="vab" class="preset-btn rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 active:scale-95"></button>
+              <button type="button" data-preset="pqnm" class="preset-btn rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"></button>
+            </div>
+
+            <!-- Cut-off Separation Slider + Animate Button -->
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <div class="mb-2 flex items-center justify-between gap-2">
+                <label for="cut-slider" class="text-xs font-bold text-slate-700" id="lbl-cut-slider">
+                  Cut-off Separation (PBCQNM)
+                </label>
+                <div class="flex items-center gap-2">
+                  <span id="cut-percent" class="min-w-[38px] text-right text-xs font-extrabold tabular-nums text-indigo-700">0%</span>
+                  <button id="btn-animate-cut" type="button"
+                    class="rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-xs font-bold text-white shadow-sm transition hover:brightness-105 active:scale-95">
+                    Animate Cut
+                  </button>
+                </div>
+              </div>
+              <input id="cut-slider" type="range" min="0" max="100" step="1" value="0" class="cut-slider w-full cursor-pointer" />
+            </div>
+
+            <!-- Display Toggles Row -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-medium select-none">
+                <input id="toggle-labels" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span id="lbl-show-labels">Vertex labels</span>
+              </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-medium select-none">
+                <input id="toggle-height" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                <span id="lbl-show-height">Show height ME</span>
+              </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 font-medium select-none">
+                <input id="toggle-ghost" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                <span id="lbl-show-cutoff">Show cut-off piece</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Geometry Facts Strip -->
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
+          <div class="rounded-xl border border-slate-200 bg-white p-2.5 text-center shadow-sm">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400" id="stat-lbl-1">∠VBA</div>
+            <div class="mt-0.5 text-sm font-extrabold text-indigo-700 sm:text-base">35.7°</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-2.5 text-center shadow-sm">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400" id="stat-lbl-2">Height ME</div>
+            <div class="mt-0.5 text-sm font-extrabold text-emerald-700 sm:text-base">8.97 cm</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-2.5 text-center shadow-sm">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400" id="stat-lbl-3">Area PQNM</div>
+            <div class="mt-0.5 text-sm font-extrabold text-teal-700 sm:text-base">67.3 cm²</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Interactive Step-by-Step Solutions -->
+      <section class="lg:col-span-6 space-y-4">
+
+        <!-- Part Filter Tabs + Step Navigation -->
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-2 shadow-sm">
+          <div class="flex items-center gap-1" role="tablist">
+            <button type="button" data-tab="all" class="tab-btn rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white transition sm:text-sm"></button>
+            <button type="button" data-tab="a" class="tab-btn rounded-xl px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-slate-100 sm:text-sm"></button>
+            <button type="button" data-tab="b" class="tab-btn rounded-xl px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-slate-100 sm:text-sm"></button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-prev-step" type="button" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-95">←</button>
+            <span id="step-indicator" class="min-w-[46px] text-center text-xs font-bold text-slate-500">1 / 7</span>
+            <button id="btn-next-step" type="button" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-95">→</button>
+          </div>
+        </div>
+
+        <!-- Helper Banner -->
+        <div class="flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-2 text-xs font-medium text-indigo-800" id="tip-banner">
+          <svg class="h-4 w-4 shrink-0 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span id="tip-text">Click any step card below to synchronize the 3D camera, cut animation, and highlight!</span>
+        </div>
+
+        <!-- Dynamically Rendered Step Cards Container -->
+        <div id="steps-container" class="space-y-3.5"></div>
+
+        <!-- Accuracy & Formula Footnote -->
+        <footer class="rounded-2xl border border-slate-200/80 bg-white/80 p-4 text-xs leading-relaxed text-slate-500" id="footer-note"></footer>
+      </section>
+    </div>
+  </main>
+
+  <!-- Toast Notification (replaces alert()) -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white opacity-0 shadow-lg sm:text-sm"></div>
+
+  <script>
+    /* =========================================================================
+       1. EXACT 3D GEOMETRY CONSTANTS (Computed mathematically from Question 17)
+          Base: AB = 18 cm, BC = 10 cm (rectangular)
+          Slant edges: VB = VC = 30 cm
+          Angles: ∠VAB = ∠VDC = 110°
+       ========================================================================= */
+    const DEG = Math.PI / 180;
+    const RAD = 180 / Math.PI;
+
+    const AB_LEN = 18;
+    const BC_LEN = 10;
+    const VB_LEN = 30;
+    const ANGLE_VAB_DEG = 110;
+
+    // Step calculations (double precision)
+    const SIN_AVB = (AB_LEN * Math.sin(ANGLE_VAB_DEG * DEG)) / VB_LEN; // 0.56381557...
+    const ANGLE_AVB_DEG = Math.asin(SIN_AVB) * RAD;                     // 34.320083°
+    const ANGLE_VBA_DEG = 180 - ANGLE_VAB_DEG - ANGLE_AVB_DEG;          // 35.679917°
+    const VA_LEN = (VB_LEN * Math.sin(ANGLE_VBA_DEG * DEG)) / Math.sin(ANGLE_VAB_DEG * DEG); // 18.620659 cm
+
+    // Coordinates in Three.js space (Y-axis points UP, Z-axis points toward viewer)
+    // Rectangle ABCD lies on plane y = 0, centered at (0, 0, 0)
+    const A_POS = new THREE.Vector3(-AB_LEN / 2, 0,  BC_LEN / 2); // (-9, 0,  5)
+    const B_POS = new THREE.Vector3( AB_LEN / 2, 0,  BC_LEN / 2); // ( 9, 0,  5)
+    const C_POS = new THREE.Vector3( AB_LEN / 2, 0, -BC_LEN / 2); // ( 9, 0, -5)
+    const D_POS = new THREE.Vector3(-AB_LEN / 2, 0, -BC_LEN / 2); // (-9, 0, -5)
+
+    // Apex V: by symmetry VB = VC, V lies on z = 0.
+    // ∠VAB = 110° -> projection of VA on BA extension is VA * cos(70°)
+    const VX = A_POS.x - VA_LEN * Math.cos((180 - ANGLE_VAB_DEG) * DEG); // -15.368640
+    const VF = VA_LEN * Math.sin((180 - ANGLE_VAB_DEG) * DEG);           //  17.497696
+    const VY = Math.sqrt(VF * VF - A_POS.z * A_POS.z);                   //  16.768105
+    const V_POS = new THREE.Vector3(VX, VY, 0);
+
+    // Mid-points P, Q, M, N
+    const P_POS = A_POS.clone().add(B_POS).multiplyScalar(0.5); // (0, 0,  5)
+    const Q_POS = C_POS.clone().add(D_POS).multiplyScalar(0.5); // (0, 0, -5)
+    const M_POS = V_POS.clone().add(B_POS).multiplyScalar(0.5);
+    const N_POS = V_POS.clone().add(C_POS).multiplyScalar(0.5);
+
+    // Feet of perpendiculars from M and N onto PQ (on plane y = 0, x = 0)
+    const E_POS  = new THREE.Vector3(0, 0,  BC_LEN / 4); // (0, 0,  2.5)
+    const E2_POS = new THREE.Vector3(0, 0, -BC_LEN / 4); // (0, 0, -2.5)
+
+    // Verified trapezium metrics
+    const MN_LEN = M_POS.distanceTo(N_POS); // 5.0 cm
+    const PQ_LEN = P_POS.distanceTo(Q_POS); // 10.0 cm
+    const PM_LEN = P_POS.distanceTo(M_POS); // 9.31033 cm (= VA / 2)
+    const PE_LEN = P_POS.distanceTo(E_POS); // 2.5 cm
+    const TRAP_H = M_POS.distanceTo(E_POS); // 8.96840 cm
+    const TRAP_AREA = 0.5 * (MN_LEN + PQ_LEN) * TRAP_H; // 67.2630 cm²
+
+    // Maximum displacement vector for sliding off the cut piece PBCQNM
+    const CUT_OFFSET_VEC = new THREE.Vector3(11.5, 1.4, 0);
+
+    /* =========================================================================
+       2. BILINGUAL CONTENT DICTIONARY (English & Traditional Chinese)
+       ========================================================================= */
+    const I18N = {
+      en: {
+        langBtn: "繁體中文",
+        title: "Solid Pyramid VABCD · Interactive Solver",
+        subtitle: "Exact-scale 3D geometry · Step-by-step LaTeX · Interactive Cut Animation",
+        walkthrough: "Walkthrough",
+        stopWalk: "Stop",
+        copy: "Copy",
+        copiedToast: "Copied final answers to clipboard!",
+        canvasTitle: "Interactive 3D Model",
+        orbit: "Orbit",
+        reset: "Reset",
+        hint: "Drag to rotate · Scroll / pinch to zoom",
+        cutSlider: "Cut-off Separation (PBCQNM)",
+        animCut: "Animate Cut",
+        animJoin: "Rejoin Piece",
+        showLabels: "Vertex labels",
+        showHeight: "Show height ME",
+        showCutoff: "Show cut-off piece",
+        stat1: "∠VBA",
+        stat2: "Height ME",
+        stat3: "Area PQNM",
+        tabAll: "All Steps",
+        tabA: "Part (a)",
+        tabB: "Part (b)",
+        tip: "Click any step card below to synchronize the 3D camera, cut animation, and highlight!",
+        legendVab: "ΔVAB",
+        legendPqnm: "PQNM",
+        legendCut: "PBCQNM",
+        presets: {
+          overview: "Fig. 6(a) Overview",
+          cutview: "Fig. 6(b) Cut Model",
+          vab: "Focus △VAB",
+          pqnm: "Focus PQNM"
+        },
+        focusChips: {
+          overview: "Overview: Solid pyramid VABCD (rectangular base 18 cm × 10 cm)",
+          cutview: "Figure 6(b): Cutting off PBCQNM along mid-point plane PQNM",
+          s1: "Part (a) · Step 1: Applying the Sine Formula in △VAB",
+          s2: "Part (a) · Step 2: Angle sum of △VAB gives ∠VBA ≈ 35.7°",
+          s3: "Part (b) · Step 1: Mid-point Theorem finds MN = 5 cm and PQ = 10 cm",
+          s4: "Part (b) · Step 2: Equal slant sides PM = QN ≈ 9.3103 cm (isosceles trapezium)",
+          s5: "Part (b) · Step 3: Perpendicular height ME ≈ 8.9684 cm via Pythagoras",
+          s6: "Part (b) · Step 4: Area of PQNM ≈ 67.26 cm² < 70 cm² (Agree!)",
+          pqnm: "Focus: Isosceles trapezium PQNM (parallel sides 5 cm & 10 cm)"
+        },
+        problemStem: "Figure 6(a) shows a solid pyramid $VABCD$ with a rectangular base, where $AB = 18\\text{ cm}$, $BC = 10\\text{ cm}$, $VB = VC = 30\\text{ cm}$ and $\\angle VAB = \\angle VDC = 110^\\circ$.",
+        problemA: "<strong>(a)</strong> Find $\\angle VBA$. <span class='text-xs font-semibold text-indigo-700'>(2 marks)</span>",
+        problemB: "<strong>(b)</strong> $P, Q, M$ and $N$ are the mid-points of $AB, CD, VB$ and $VC$ respectively. A geometric model is made by cutting off $PBCQNM$ from $VABCD$ as shown in Figure 6(b). A craftsman claims that the area of the trapezium $PQNM$ is less than $70\\text{ cm}^2$. Do you agree? Explain your answer. <span class='text-xs font-semibold text-emerald-700'>(5 marks)</span>",
+        footer: "<strong>Note on precision & method:</strong> Intermediate values are kept to at least 5 significant figures ($\\angle AVB \\approx 34.320^\\circ$, $VA \\approx 18.621\\text{ cm}$, $PM \\approx 9.3103\\text{ cm}$, $h \\approx 8.9684\\text{ cm}$) to prevent rounding errors. Final answers: $\\angle VBA \\approx 35.7^\\circ$ and $\\text{Area}(PQNM) \\approx 67.3\\text{ cm}^2 < 70\\text{ cm}^2$.",
+        copyText: "Q17(a): ∠VBA ≈ 35.7° (cor. to 3 sig. fig.)\nQ17(b): MN = 5 cm, PQ = 10 cm, PM = QN ≈ 9.3103 cm, height ≈ 8.9684 cm, Area(PQNM) ≈ 67.26 cm² (< 70 cm²). Yes, I agree with the craftsman's claim.",
+        agreeBadge: "YES · I Agree",
+        compareTitle: "Area Comparison vs. Craftsman's Claim (70 cm²)",
+        svgVabTitle: "Flat View of △VAB",
+        svgVabNote: "Obtuse ∠VAB = 110°",
+        svgTrapTitle: "Flat View of Isosceles Trapezium PQNM",
+        svgTrapHeight: "h ≈ 8.968 cm",
+        svgTrapArea: "Area ≈ 67.3 cm²",
+        steps: [
+          {
+            id: "s0",
+            part: "a",
+            badge: "Setup · Fig. 6(a)",
+            title: "Inspect the Pyramid Geometry",
+            accent: "indigo",
+            preset: "overview",
+            chipKey: "overview",
+            cutTarget: 0,
+            highlight: "none",
+            body: [
+              "In solid pyramid $VABCD$, the base $ABCD$ is a rectangle with $AB = CD = 18\\text{ cm}$ and $BC = AD = 10\\text{ cm}$.",
+              "Because $VB = VC = 30\\text{ cm}$, the apex $V$ sits symmetrically between the front face ($AB$) and the back face ($CD$), leaning to the left since $\\angle VAB = \\angle VDC = 110^\\circ$ is obtuse."
+            ]
+          },
+          {
+            id: "s1",
+            part: "a",
+            badge: "Part (a) · Step 1",
+            title: "Find $\\angle AVB$ using the Sine Formula",
+            accent: "indigo",
+            preset: "vab",
+            chipKey: "s1",
+            cutTarget: 0,
+            highlight: "vab",
+            diagram: "vab",
+            body: [
+              "Consider $\\triangle VAB$. Applying the sine formula:",
+              "$$\\frac{\\sin \\angle AVB}{AB} = \\frac{\\sin \\angle VAB}{VB}$$",
+              "$$\\frac{\\sin \\angle AVB}{18} = \\frac{\\sin 110^\\circ}{30}$$",
+              "$$\\sin \\angle AVB = \\frac{18 \\sin 110^\\circ}{30} = 0.6 \\sin 110^\\circ \\approx 0.563816$$",
+              "Since $\\angle VAB = 110^\\circ$ is obtuse, $\\angle AVB$ must be acute (rejecting $180^\\circ - 34.320^\\circ = 145.680^\\circ$):",
+              "$$\\angle AVB \\approx 34.320^\\circ$$"
+            ]
+          },
+          {
+            id: "s2",
+            part: "a",
+            badge: "Part (a) · Step 2",
+            title: "Find $\\angle VBA$ using Angle Sum of a Triangle",
+            accent: "indigo",
+            preset: "vab",
+            chipKey: "s2",
+            cutTarget: 0,
+            highlight: "vab",
+            body: [
+              "In $\\triangle VAB$, the interior angles sum to $180^\\circ$:",
+              "$$\\angle VBA = 180^\\circ - \\angle VAB - \\angle AVB$$",
+              "$$\\angle VBA \\approx 180^\\circ - 110^\\circ - 34.320^\\circ = 35.680^\\circ$$",
+              "$$\\therefore \\; \\angle VBA \\approx 35.7^\\circ \\quad (\\text{cor. to } 3 \\text{ sig. fig.})$$"
+            ],
+            resultPill: "$\\angle VBA \\approx 35.7^\\circ$"
+          },
+          {
+            id: "s3",
+            part: "b",
+            badge: "Part (b) · Step 1",
+            title: "Find Parallel Sides $MN$ and $PQ$",
+            accent: "emerald",
+            preset: "cutview",
+            chipKey: "s3",
+            cutTarget: 0.72,
+            highlight: "pqnm_edges",
+            body: [
+              "Since $P$ and $Q$ are mid-points of opposite sides $AB$ and $CD$ of rectangle $ABCD$:",
+              "$$PQ \\parallel BC \\quad \\text{and} \\quad PQ = BC = 10\\text{ cm}$$",
+              "In $\\triangle VBC$, since $M$ and $N$ are the mid-points of $VB$ and $VC$ respectively, by the <strong>Mid-point Theorem</strong>:",
+              "$$MN \\parallel BC \\quad \\text{and} \\quad MN = \\frac{1}{2} BC = \\frac{1}{2}(10) = 5\\text{ cm}$$",
+              "Hence $MN \\parallel PQ$, confirming that $PQNM$ is a trapezium."
+            ]
+          },
+          {
+            id: "s4",
+            part: "b",
+            badge: "Part (b) · Step 2",
+            title: "Find Slant Sides $PM$ and $QN$",
+            accent: "emerald",
+            preset: "pqnm",
+            chipKey: "s4",
+            cutTarget: 1.0,
+            highlight: "pqnm_slant",
+            body: [
+              "First find $VA$ in $\\triangle VAB$ using the sine formula:",
+              "$$\\frac{VA}{\\sin \\angle VBA} = \\frac{VB}{\\sin \\angle VAB} \\implies VA = \\frac{30 \\sin 35.6799^\\circ}{\\sin 110^\\circ} \\approx 18.6207\\text{ cm}$$",
+              "Since $P$ and $M$ are mid-points of $AB$ and $VB$ in $\\triangle VAB$, by the <strong>Mid-point Theorem</strong>:",
+              "$$PM = \\frac{1}{2} VA \\approx \\frac{18.6207}{2} = 9.3103\\text{ cm}$$",
+              "Similarly, in $\\triangle VDC$, we are given $DC = AB = 18\\text{ cm}$, $VC = VB = 30\\text{ cm}$, and $\\angle VDC = \\angle VAB = 110^\\circ$ (obtuse). By the sine formula, $\\angle DVC = \\angle AVB$ and $\\angle VCD = \\angle VBA$, so $VD = VA$. By the Mid-point Theorem in $\\triangle VDC$:",
+              "$$QN = \\frac{1}{2} VD = PM \\approx 9.3103\\text{ cm}$$",
+              "Thus $PQNM$ is an <strong>isosceles trapezium</strong>."
+            ]
+          },
+          {
+            id: "s5",
+            part: "b",
+            badge: "Part (b) · Step 3",
+            title: "Find the Perpendicular Height $ME$",
+            accent: "emerald",
+            preset: "pqnm",
+            chipKey: "s5",
+            cutTarget: 1.0,
+            highlight: "pqnm_height",
+            diagram: "trap",
+            body: [
+              "Let $E$ be the foot of the perpendicular from $M$ to $PQ$. Since $PQNM$ is an isosceles trapezium:",
+              "$$PE = \\frac{PQ - MN}{2} = \\frac{10 - 5}{2} = 2.5\\text{ cm}$$",
+              "By <strong>Pythagoras' theorem</strong> in right-angled $\\triangle PME$:",
+              "$$ME = \\sqrt{PM^2 - PE^2} \\approx \\sqrt{9.31033^2 - 2.5^2}$$",
+              "$$= \\sqrt{86.68224 - 6.25} = \\sqrt{80.43224} \\approx 8.9684\\text{ cm}$$"
+            ]
+          },
+          {
+            id: "s6",
+            part: "b",
+            badge: "Part (b) · Step 4",
+            title: "Calculate Area of $PQNM$ & Evaluate the Claim",
+            accent: "teal",
+            preset: "pqnm",
+            chipKey: "s6",
+            cutTarget: 1.0,
+            highlight: "pqnm_area",
+            comparison: true,
+            body: [
+              "The area of trapezium $PQNM$ is:",
+              "$$\\begin{aligned} \\text{Area of } PQNM &= \\frac{(MN + PQ) \\times ME}{2} \\\\ &\\approx \\frac{(5 + 10) \\times 8.9684}{2} \\\\ &\\approx 67.263\\text{ cm}^2 \\\\ &\\approx 67.3\\text{ cm}^2 \\quad (\\text{cor. to } 3 \\text{ sig. fig.}) \\end{aligned}$$",
+              "Since $67.263\\text{ cm}^2 < 70\\text{ cm}^2$, the craftsman's claim is correct.",
+              "$$\\therefore \\; \\textbf{Yes, I agree with the craftsman's claim.}$$"
+            ],
+            resultPill: "$67.3\\text{ cm}^2 < 70\\text{ cm}^2$"
+          }
+        ]
+      },
+      zh: {
+        langBtn: "English",
+        title: "立體角錐 VABCD · 互動 3D 詳解",
+        subtitle: "精確比例 3D 幾何模型 · LaTeX 逐步運算 · 切割動畫",
+        walkthrough: "自動導覽",
+        stopWalk: "停止",
+        copy: "複製",
+        copiedToast: "已將最終答案複製到剪貼簿！",
+        canvasTitle: "互動 3D 立體模型",
+        orbit: "旋轉",
+        reset: "重設",
+        hint: "拖曳旋轉視角 · 滾輪 / 雙指縮放",
+        cutSlider: "切開部分分離度 (PBCQNM)",
+        animCut: "播放切割",
+        animJoin: "合併還原",
+        showLabels: "頂點標籤",
+        showHeight: "顯示高 ME",
+        showCutoff: "顯示切開部分",
+        stat1: "∠VBA",
+        stat2: "梯形高 ME",
+        stat3: "面積 PQNM",
+        tabAll: "全部步驟",
+        tabA: "(a) 部分",
+        tabB: "(b) 部分",
+        tip: "點擊下方任一步驟卡片，3D 鏡頭、切割動畫與重點標示將自動同步！",
+        legendVab: "ΔVAB",
+        legendPqnm: "梯形 PQNM",
+        legendCut: "切開 PBCQNM",
+        presets: {
+          overview: "圖 6(a) 全覽",
+          cutview: "圖 6(b) 切割圖",
+          vab: "聚焦 △VAB",
+          pqnm: "聚焦 PQNM"
+        },
+        focusChips: {
+          overview: "全覽：底面為 18 cm × 10 cm 長方形的立體角錐 VABCD",
+          cutview: "圖 6(b)：沿中點截面 PQNM 切去 PBCQNM",
+          s1: "(a) 步驟 1：在 △VAB 中應用正弦公式",
+          s2: "(a) 步驟 2：利用三角形內角和求得 ∠VBA ≈ 35.7°",
+          s3: "(b) 步驟 1：利用中點定理求得 MN = 5 cm 及 PQ = 10 cm",
+          s4: "(b) 步驟 2：兩腰相等 PM = QN ≈ 9.3103 cm（等腰梯形）",
+          s5: "(b) 步驟 3：以畢氏定理求得高 ME ≈ 8.9684 cm",
+          s6: "(b) 步驟 4：面積 PQNM ≈ 67.26 cm² < 70 cm²（同意！）",
+          pqnm: "聚焦：等腰梯形 PQNM（平行邊 5 cm 與 10 cm）"
+        },
+        problemStem: "圖 6(a) 所示為一底面為長方形的立體角錐 $VABCD$，其中 $AB = 18\\text{ cm}$、$BC = 10\\text{ cm}$、$VB = VC = 30\\text{ cm}$ 及 $\\angle VAB = \\angle VDC = 110^\\circ$。",
+        problemA: "<strong>(a)</strong> 求 $\\angle VBA$。<span class='text-xs font-semibold text-indigo-700'>（2 分）</span>",
+        problemB: "<strong>(b)</strong> $P$、$Q$、$M$ 及 $N$ 分別為 $AB$、$CD$、$VB$ 及 $VC$ 的中點。如圖 6(b) 所示，從 $VABCD$ 中切去 $PBCQNM$ 製成一個幾何模型。一名工匠宣稱梯形 $PQNM$ 的面積小於 $70\\text{ cm}^2$。你是否同意？試解釋你的答案。<span class='text-xs font-semibold text-emerald-700'>（5 分）</span>",
+        footer: "<strong>精確度說明：</strong> 中間計算步驟保留至少 5 位有效數字（$\\angle AVB \\approx 34.320^\\circ$、$VA \\approx 18.621\\text{ cm}$、$PM \\approx 9.3103\\text{ cm}$、$h \\approx 8.9684\\text{ cm}$）以避免捨入誤差。最終答案：$\\angle VBA \\approx 35.7^\\circ$ 及 $\\text{面積}(PQNM) \\approx 67.3\\text{ cm}^2 < 70\\text{ cm}^2$。",
+        copyText: "第17題(a)：∠VBA ≈ 35.7°（準確至三位有效數字）\n第17題(b)：MN = 5 cm，PQ = 10 cm，PM = QN ≈ 9.3103 cm，高 ≈ 8.9684 cm，梯形 PQNM 面積 ≈ 67.26 cm²（< 70 cm²）。是，同意工匠的宣稱。",
+        agreeBadge: "同意工匠宣稱",
+        compareTitle: "梯形面積與工匠宣稱門檻 (70 cm²) 比較",
+        svgVabTitle: "△VAB 平面展開圖",
+        svgVabNote: "鈍角 ∠VAB = 110°",
+        svgTrapTitle: "等腰梯形 PQNM 平面圖",
+        svgTrapHeight: "高 h ≈ 8.968 cm",
+        svgTrapArea: "面積 ≈ 67.3 cm²",
+        steps: [
+          {
+            id: "s0",
+            part: "a",
+            badge: "幾何觀察 · 圖 6(a)",
+            title: "觀察立體角錐的對稱與結構",
+            accent: "indigo",
+            preset: "overview",
+            chipKey: "overview",
+            cutTarget: 0,
+            highlight: "none",
+            body: [
+              "在立體角錐 $VABCD$ 中，底面 $ABCD$ 為長方形，故 $AB = CD = 18\\text{ cm}$ 及 $BC = AD = 10\\text{ cm}$。",
+              "由於 $VB = VC = 30\\text{ cm}$，頂點 $V$ 對稱於前側面與後側面之間；又因 $\\angle VAB = \\angle VDC = 110^\\circ$ 為鈍角，角錐整體向左傾斜。"
+            ]
+          },
+          {
+            id: "s1",
+            part: "a",
+            badge: "(a) 部分 · 步驟 1",
+            title: "運用正弦公式求 $\\angle AVB$",
+            accent: "indigo",
+            preset: "vab",
+            chipKey: "s1",
+            cutTarget: 0,
+            highlight: "vab",
+            diagram: "vab",
+            body: [
+              "考慮 $\\triangle VAB$，應用正弦公式：",
+              "$$\\frac{\\sin \\angle AVB}{AB} = \\frac{\\sin \\angle VAB}{VB}$$",
+              "$$\\frac{\\sin \\angle AVB}{18} = \\frac{\\sin 110^\\circ}{30}$$",
+              "$$\\sin \\angle AVB = \\frac{18 \\sin 110^\\circ}{30} = 0.6 \\sin 110^\\circ \\approx 0.563816$$",
+              "因為 $\\angle VAB = 110^\\circ$ 為鈍角，所以 $\\angle AVB$ 必為銳角（捨去 $180^\\circ - 34.320^\\circ = 145.680^\\circ$）：",
+              "$$\\angle AVB \\approx 34.320^\\circ$$"
+            ]
+          },
+          {
+            id: "s2",
+            part: "a",
+            badge: "(a) 部分 · 步驟 2",
+            title: "運用三角形內角和求 $\\angle VBA$",
+            accent: "indigo",
+            preset: "vab",
+            chipKey: "s2",
+            cutTarget: 0,
+            highlight: "vab",
+            body: [
+              "在 $\\triangle VAB$ 中，三角形內角和等於 $180^\\circ$：",
+              "$$\\angle VBA = 180^\\circ - \\angle VAB - \\angle AVB$$",
+              "$$\\angle VBA \\approx 180^\\circ - 110^\\circ - 34.320^\\circ = 35.680^\\circ$$",
+              "$$\\therefore \\; \\angle VBA \\approx 35.7^\\circ \\quad (\\text{準確至三位有效數字})$$"
+            ],
+            resultPill: "$\\angle VBA \\approx 35.7^\\circ$"
+          },
+          {
+            id: "s3",
+            part: "b",
+            badge: "(b) 部分 · 步驟 1",
+            title: "求平行邊 $MN$ 與 $PQ$ 的長度",
+            accent: "emerald",
+            preset: "cutview",
+            chipKey: "s3",
+            cutTarget: 0.72,
+            highlight: "pqnm_edges",
+            body: [
+              "由於 $P$ 及 $Q$ 分別是長方形 $ABCD$ 對邊 $AB$ 及 $CD$ 的中點：",
+              "$$PQ \\parallel BC \\quad \\text{及} \\quad PQ = BC = 10\\text{ cm}$$",
+              "在 $\\triangle VBC$ 中，$M$ 及 $N$ 分別是 $VB$ 及 $VC$ 的中點，根據<strong>中點定理 (Mid-point Theorem)</strong>：",
+              "$$MN \\parallel BC \\quad \\text{及} \\quad MN = \\frac{1}{2} BC = \\frac{1}{2}(10) = 5\\text{ cm}$$",
+              "故此 $MN \\parallel PQ$，確認 $PQNM$ 是一個梯形。"
+            ]
+          },
+          {
+            id: "s4",
+            part: "b",
+            badge: "(b) 部分 · 步驟 2",
+            title: "求兩腰 $PM$ 與 $QN$ 的長度",
+            accent: "emerald",
+            preset: "pqnm",
+            chipKey: "s4",
+            cutTarget: 1.0,
+            highlight: "pqnm_slant",
+            body: [
+              "先在 $\\triangle VAB$ 中以正弦公式求出斜邊 $VA$：",
+              "$$\\frac{VA}{\\sin \\angle VBA} = \\frac{VB}{\\sin \\angle VAB} \\implies VA = \\frac{30 \\sin 35.6799^\\circ}{\\sin 110^\\circ} \\approx 18.6207\\text{ cm}$$",
+              "在 $\\triangle VAB$ 中，$P$ 及 $M$ 分別是 $AB$ 及 $VB$ 的中點，由<strong>中點定理</strong>得：",
+              "$$PM = \\frac{1}{2} VA \\approx \\frac{18.6207}{2} = 9.3103\\text{ cm}$$",
+              "同理，在 $\\triangle VDC$ 中，已知 $DC = AB = 18\\text{ cm}$、$VC = VB = 30\\text{ cm}$ 及鈍角 $\\angle VDC = \\angle VAB = 110^\\circ$。由正弦公式得 $\\angle DVC = \\angle AVB$ 及 $\\angle VCD = \\angle VBA$，故 $VD = VA$。在 $\\triangle VDC$ 中應用中點定理：",
+              "$$QN = \\frac{1}{2} VD = PM \\approx 9.3103\\text{ cm}$$",
+              "因此 $PQNM$ 是一個<strong>等腰梯形</strong>。"
+            ]
+          },
+          {
+            id: "s5",
+            part: "b",
+            badge: "(b) 部分 · 步驟 3",
+            title: "求等腰梯形的高 $ME$",
+            accent: "emerald",
+            preset: "pqnm",
+            chipKey: "s5",
+            cutTarget: 1.0,
+            highlight: "pqnm_height",
+            diagram: "trap",
+            body: [
+              "設 $E$ 為由 $M$ 向 $PQ$ 所作垂線的垂足。由於 $PQNM$ 是等腰梯形：",
+              "$$PE = \\frac{PQ - MN}{2} = \\frac{10 - 5}{2} = 2.5\\text{ cm}$$",
+              "在直角 $\\triangle PME$ 中，應用<strong>畢氏定理</strong>：",
+              "$$ME = \\sqrt{PM^2 - PE^2} \\approx \\sqrt{9.31033^2 - 2.5^2}$$",
+              "$$= \\sqrt{86.68224 - 6.25} = \\sqrt{80.43224} \\approx 8.9684\\text{ cm}$$"
+            ]
+          },
+          {
+            id: "s6",
+            part: "b",
+            badge: "(b) 部分 · 步驟 4",
+            title: "計算梯形 $PQNM$ 面積並驗證宣稱",
+            accent: "teal",
+            preset: "pqnm",
+            chipKey: "s6",
+            cutTarget: 1.0,
+            highlight: "pqnm_area",
+            comparison: true,
+            body: [
+              "梯形 $PQNM$ 的面積為：",
+              "$$\\begin{aligned} \\text{梯形 } PQNM \\text{ 的面積} &= \\frac{(MN + PQ) \\times ME}{2} \\\\ &\\approx \\frac{(5 + 10) \\times 8.9684}{2} \\\\ &\\approx 67.263\\text{ cm}^2 \\\\ &\\approx 67.3\\text{ cm}^2 \\quad (\\text{準確至三位有效數字}) \\end{aligned}$$",
+              "因為 $67.263\\text{ cm}^2 < 70\\text{ cm}^2$，所以工匠的宣稱正確。",
+              "$$\\therefore \\; \\textbf{同意該工匠的宣稱。}$$"
+            ],
+            resultPill: "$67.3\\text{ cm}^2 < 70\\text{ cm}^2$"
+          }
+        ]
+      }
+    };
+
+    /* =========================================================================
+       3. APPLICATION STATE
+       ========================================================================= */
+    const state = {
+      lang: "en",
+      tab: "all",
+      activeStepIndex: 0,
+      autoRotate: false,
+      showLabels: true,
+      showHeight: true,
+      showCutoff: true,
+      cutProgress: 0,
+      targetCut: 0,
+      animatingCut: false,
+      walkthroughTimer: null,
+      highlightMode: "none",
+      chipKey: "overview"
+    };
+
+    // Camera spherical orbit state + smooth targets
+    const camState = {
+      theta: 0.28,
+      phi: 1.24,
+      radius: 40,
+      target: new THREE.Vector3(-2.2, 6.2, 0),
+      goalTheta: 0.28,
+      goalPhi: 1.24,
+      goalRadius: 40,
+      goalTarget: new THREE.Vector3(-2.2, 6.2, 0),
+      isDragging: false,
+      lerpActive: false
+    };
+
+    const PRESETS = {
+      overview: { theta: 0.28, phi: 1.24, radius: 40, target: [-2.2, 6.2, 0], cut: 0, highlight: "none", chip: "overview" },
+      cutview:  { theta: 0.36, phi: 1.20, radius: 46, target: [ 1.6, 6.0, 0], cut: 0.72, highlight: "pqnm_edges", chip: "cutview" },
+      vab:      { theta: 0.02, phi: 1.28, radius: 36, target: [-4.6, 5.6, 3.2], cut: 0, highlight: "vab", chip: "s1" },
+      pqnm:     { theta: 1.22, phi: 1.15, radius: 27, target: [-1.4, 4.1, 0], cut: 1.0, highlight: "pqnm_area", chip: "pqnm" }
+    };
+
+    /* =========================================================================
+       4. LATEX & 2D SVG DIAGRAM RENDERERS
+       ========================================================================= */
+    function renderMathHTML(rawText) {
+      if (typeof katex === "undefined") return rawText;
+      try {
+        // First replace display math $$...$$
+        let out = rawText.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => {
+          return katex.renderToString(expr.trim(), { displayMode: true, throwOnError: false });
+        });
+        // Then replace inline math $...$
+        out = out.replace(/\$([^$\n]+?)\$/g, (_, expr) => {
+          return katex.renderToString(expr.trim(), { displayMode: false, throwOnError: false });
+        });
+        return out;
+      } catch (err) {
+        return rawText;
+      }
+    }
+
+    // Crisp animated 2D SVG for △VAB (Part a)
+    function buildVabSvg(t) {
+      return `
+        <div class="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+          <div class="mb-1.5 flex items-center justify-between text-[11px] font-bold text-indigo-700">
+            <span>${t.svgVabTitle}</span>
+            <span class="rounded-full bg-white px-2 py-0.5 text-[10px] text-indigo-600 shadow-sm">${t.svgVabNote}</span>
+          </div>
+          <svg viewBox="0 0 360 190" class="w-full h-auto max-h-48 block" aria-label="Triangle VAB">
+            <!-- Soft fill -->
+            <polygon points="48,30 105,152 295,152" fill="rgba(99,102,241,0.12)" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round" />
+            <!-- Obtuse angle 110° at A -->
+            <path d="M 94,129 A 26,26 0 0,1 131,152" fill="rgba(245,158,11,0.22)" stroke="#d97706" stroke-width="2" />
+            <text x="115" y="132" font-size="11" font-weight="700" fill="#b45309">110°</text>
+            <!-- Angle AVB at V (animated highlight) -->
+            <path d="M 62,59 A 32,32 0 0,0 77,44" fill="rgba(16,185,129,0.28)" stroke="#059669" stroke-width="2.2" />
+            <text x="79" y="54" font-size="10.5" font-weight="700" fill="#047857">34.32°</text>
+            <!-- Unknown / target angle VBA at B -->
+            <path d="M 263,152 A 32,32 0 0,1 266,138" fill="rgba(239,68,68,0.22)" stroke="#dc2626" stroke-width="2.4" class="pulse-soft" />
+            <text x="218" y="142" font-size="11" font-weight="800" fill="#dc2626">35.7°</text>
+            <!-- Vertices -->
+            <circle cx="48" cy="30" r="4.5" fill="#4f46e5" />
+            <circle cx="105" cy="152" r="4.5" fill="#4f46e5" />
+            <circle cx="295" cy="152" r="4.5" fill="#dc2626" />
+            <text x="35" y="24" font-size="13" font-weight="800" fill="#1e293b">V</text>
+            <text x="92" y="170" font-size="13" font-weight="800" fill="#1e293b">A</text>
+            <text x="298" y="170" font-size="13" font-weight="800" fill="#1e293b">B</text>
+            <!-- Edge labels -->
+            <text x="190" y="172" font-size="12" font-weight="700" fill="#334155">18 cm</text>
+            <text x="180" y="83" font-size="12" font-weight="700" fill="#334155" transform="rotate(26, 180, 83)">30 cm</text>
+            <text x="42" y="103" font-size="10.5" font-weight="600" fill="#64748b" transform="rotate(64, 42, 103)">≈ 18.62 cm</text>
+          </svg>
+        </div>
+      `;
+    }
+
+    // Crisp animated 2D SVG for Isosceles Trapezium PQNM (Part b)
+    function buildTrapSvg(t) {
+      return `
+        <div class="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
+          <div class="mb-1.5 flex items-center justify-between text-[11px] font-bold text-emerald-700">
+            <span>${t.svgTrapTitle}</span>
+            <span class="rounded-full bg-white px-2 py-0.5 text-[10px] text-emerald-700 shadow-sm">${t.svgTrapArea}</span>
+          </div>
+          <svg viewBox="0 0 360 198" class="w-full h-auto max-h-52 block" aria-label="Isosceles Trapezium PQNM">
+            <!-- Trapezium fill -->
+            <polygon points="120,36 240,36 300,156 60,156" fill="rgba(16,185,129,0.16)" stroke="#059669" stroke-width="2.6" stroke-linejoin="round" />
+            <!-- Perpendicular height ME & symmetric right dashed height -->
+            <line x1="120" y1="36" x2="120" y2="156" stroke="#dc2626" stroke-width="2.4" class="svg-dash-flow" />
+            <line x1="240" y1="36" x2="240" y2="156" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.55" />
+            <!-- Right-angle symbol at E -->
+            <polyline points="120,143 133,143 133,156" fill="none" stroke="#dc2626" stroke-width="2" />
+            <!-- Equal side tick marks on PM & QN -->
+            <line x1="85" y1="93" x2="96" y2="99" stroke="#0f766e" stroke-width="2.4" />
+            <line x1="264" y1="99" x2="275" y2="93" stroke="#0f766e" stroke-width="2.4" />
+            <!-- Vertices -->
+            <circle cx="120" cy="36" r="4.5" fill="#059669" />
+            <circle cx="240" cy="36" r="4.5" fill="#059669" />
+            <circle cx="60" cy="156" r="4.5" fill="#059669" />
+            <circle cx="300" cy="156" r="4.5" fill="#059669" />
+            <circle cx="120" cy="156" r="4" fill="#dc2626" />
+            <!-- Labels -->
+            <text x="108" y="25" font-size="13" font-weight="800" fill="#065f46">M</text>
+            <text x="238" y="25" font-size="13" font-weight="800" fill="#065f46">N</text>
+            <text x="45" y="168" font-size="13" font-weight="800" fill="#065f46">P</text>
+            <text x="306" y="168" font-size="13" font-weight="800" fill="#065f46">Q</text>
+            <text x="115" y="172" font-size="12" font-weight="800" fill="#dc2626">E</text>
+            <!-- Dimensions -->
+            <text x="164" y="26" font-size="12" font-weight="700" fill="#065f46">5 cm</text>
+            <text x="164" y="186" font-size="12" font-weight="700" fill="#065f46">10 cm</text>
+            <text x="72" y="172" font-size="10.5" font-weight="700" fill="#b91c1c">2.5 cm</text>
+            <text x="128" y="101" font-size="11.5" font-weight="800" fill="#dc2626">${t.svgTrapHeight}</text>
+            <text x="41" y="92" font-size="10.5" font-weight="700" fill="#0f766e" transform="rotate(-63, 41, 92)">9.310 cm</text>
+            <text x="285" y="92" font-size="10.5" font-weight="700" fill="#0f766e" transform="rotate(63, 285, 92)">9.310 cm</text>
+          </svg>
+        </div>
+      `;
+    }
+
+    // Visual comparison bar (67.26 cm² vs 70 cm²)
+    function buildComparisonBar(t) {
+      const pct = Math.min(100, (TRAP_AREA / 75) * 100).toFixed(1);
+      const limitPct = ((70 / 75) * 100).toFixed(1);
+      return `
+        <div class="mt-3 rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50 to-emerald-50 p-3.5">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">${t.compareTitle}</span>
+            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-sm">
+              <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              ${t.agreeBadge}
+            </span>
+          </div>
+          <div class="relative h-7 w-full overflow-hidden rounded-full bg-white ring-1 ring-slate-200">
+            <div class="flex h-full items-center justify-end rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 pr-2.5 text-[11px] font-extrabold text-white shadow-inner transition-all duration-700" style="width:${pct}%">
+              67.26 cm²
+            </div>
+            <!-- 70 cm² Threshold marker -->
+            <div class="absolute inset-y-0 w-0.5 bg-rose-600" style="left:${limitPct}%"></div>
+          </div>
+          <div class="mt-1.5 flex items-center justify-between text-[10px] font-bold text-slate-500">
+            <span>0 cm²</span>
+            <span class="text-rose-600">▲ 70 cm²</span>
+            <span>75 cm²</span>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       5. THREE.JS SCENE + SILENT WEBGL PROBE + FULL 2D CANVAS 3D FALLBACK
+       ========================================================================= */
+    let renderer = null;
+    let scene = null;
+    let camera = null;
+    let useCanvasFallback = false;
+    let ctx2d = null;
+    let cutoffGroup = null;
+    let highlightVabGroup = null;
+    let highlightPqnmGroup = null;
+    let heightLineGroup = null;
+    let pqnmFaceMesh = null;
+    let labelEls = {};
+    let labelWorldDefs = [];
+
+    // Probe WebGL silently without invoking THREE.WebGLRenderer first (avoids console errors)
+    function createSilentWebGLContext(targetCanvas) {
+      if (!targetCanvas || typeof targetCanvas.getContext !== "function") return null;
+      const attrSets = [
+        { alpha: true, antialias: true },
+        { alpha: true, antialias: false, failIfMajorPerformanceCaveat: false }
+      ];
+      const names = ["webgl2", "webgl", "experimental-webgl"];
+      for (const attrs of attrSets) {
+        for (const name of names) {
+          try {
+            const gl = targetCanvas.getContext(name, attrs);
+            if (gl && typeof gl.getParameter === "function" && !gl.isContextLost()) {
+              return gl;
+            }
+          } catch (_) {
+            // Silently continue probing
+          }
+        }
+      }
+      return null;
+    }
+
+    // Replace canvas with a clean 2D context when WebGL is unavailable
+    function enableCanvas2DFallback(wrapper) {
+      useCanvasFallback = true;
+      const oldCanvas = document.getElementById("three-canvas");
+      const freshCanvas = document.createElement("canvas");
+      freshCanvas.id = "three-canvas";
+      freshCanvas.className = "block h-full w-full";
+      if (oldCanvas && oldCanvas.parentNode) {
+        oldCanvas.parentNode.replaceChild(freshCanvas, oldCanvas);
+      } else {
+        wrapper.prepend(freshCanvas);
+      }
+      ctx2d = freshCanvas.getContext("2d");
+      const badge = document.getElementById("engine-badge");
+      if (badge) badge.textContent = "3D Canvas";
+    }
+
+    // Helper: polygon face mesh from 3+ coplanar Vector3 vertices (triangle fan)
+    function createPolygonMesh(pts, color, opacity, doubleSide = true) {
+      const positions = [];
+      for (let i = 1; i < pts.length - 1; i++) {
+        positions.push(
+          pts[0].x, pts[0].y, pts[0].z,
+          pts[i].x, pts[i].y, pts[i].z,
+          pts[i + 1].x, pts[i + 1].y, pts[i + 1].z
+        );
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        transparent: opacity < 1,
+        opacity,
+        roughness: 0.45,
+        metalness: 0.05,
+        depthWrite: opacity >= 0.99,
+        side: doubleSide ? THREE.DoubleSide : THREE.FrontSide
+      });
+      return new THREE.Mesh(geo, mat);
+    }
+
+    // Helper: crisp solid or dashed edge line
+    function createEdgeLine(a, b, color, dashed = false, opacity = 1) {
+      const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+      const mat = dashed
+        ? new THREE.LineDashedMaterial({ color, dashSize: 0.65, gapSize: 0.45, transparent: opacity < 1, opacity })
+        : new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+      const line = new THREE.Line(geo, mat);
+      if (dashed) line.computeLineDistances();
+      return line;
+    }
+
+    // Helper: bold cylindrical edge highlight
+    function createCylinderEdge(a, b, radius, color, opacity = 1) {
+      const dir = new THREE.Vector3().subVectors(b, a);
+      const len = dir.length();
+      const geo = new THREE.CylinderGeometry(radius, radius, len, 10, 1);
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(a).addScaledVector(dir, 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      return mesh;
+    }
+
+    // Helper: 3D angle arc curve around vertex O from direction A toward direction B
+    function createAngleArc(vertex, pA, pB, arcRadius, color) {
+      const vA = new THREE.Vector3().subVectors(pA, vertex).normalize();
+      const vB = new THREE.Vector3().subVectors(pB, vertex).normalize();
+      const angle = vA.angleTo(vB);
+      const axis = new THREE.Vector3().crossVectors(vA, vB).normalize();
+      const pts = [];
+      const segs = 24;
+      for (let i = 0; i <= segs; i++) {
+        const q = new THREE.Quaternion().setFromAxisAngle(axis, (angle * i) / segs);
+        const p = vA.clone().applyQuaternion(q).multiplyScalar(arcRadius).add(vertex);
+        pts.push(p);
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      return new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
+    }
+
+    function initThreeScene() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      const canvas = document.getElementById("three-canvas");
+      const width = wrapper.clientWidth || 500;
+      const height = wrapper.clientHeight || 420;
+
+      // Shared camera works in both WebGL and 2D Canvas 3D software fallback
+      camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 300);
+
+      // Probe silently first so Three.js never emits WebGL error logs
+      let webglReady = false;
+      const gl = createSilentWebGLContext(canvas);
+      if (gl) {
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
+          webglReady = true;
+          const badge = document.getElementById("engine-badge");
+          if (badge) badge.textContent = "3D WebGL";
+        } catch (_) {
+          renderer = null;
+          enableCanvas2DFallback(wrapper);
+        }
+      } else {
+        renderer = null;
+        enableCanvas2DFallback(wrapper);
+      }
+
+      if (webglReady && renderer) {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height, false);
+
+        scene = new THREE.Scene();
+
+        // Studio lighting
+        scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.65);
+        keyLight.position.set(18, 30, 26);
+        scene.add(keyLight);
+        const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+        rimLight.position.set(-22, 12, -18);
+        scene.add(rimLight);
+
+        // Subtle reference ground grid underneath base
+        const grid = new THREE.GridHelper(54, 27, 0xcbd5e1, 0xe2e8f0);
+        grid.position.set(-2, -0.04, 0);
+        scene.add(grid);
+
+        // --- Remaining Solid: VAPQDNM ---
+        const mainGroup = new THREE.Group();
+        mainGroup.add(createPolygonMesh([A_POS, P_POS, Q_POS, D_POS], 0xe2e8f0, 0.42)); // Base APQD
+        mainGroup.add(createPolygonMesh([V_POS, A_POS, D_POS], 0xcbd5e1, 0.25));        // Left face VAD
+        mainGroup.add(createPolygonMesh([V_POS, A_POS, P_POS, M_POS], 0x6366f1, 0.14)); // Front face VAPM
+        mainGroup.add(createPolygonMesh([V_POS, D_POS, Q_POS, N_POS], 0x94a3b8, 0.14)); // Back face VDQN
+        mainGroup.add(createPolygonMesh([V_POS, M_POS, N_POS], 0x6366f1, 0.12));        // Top face VMN
+
+        // Cut-section trapezium PQNM
+        pqnmFaceMesh = createPolygonMesh([P_POS, Q_POS, N_POS, M_POS], 0x10b981, 0.42);
+        pqnmFaceMesh.renderOrder = 2;
+        mainGroup.add(pqnmFaceMesh);
+
+        // Main solid edges (back edges dashed like Fig. 6a/b)
+        const mainEdges = [
+          [V_POS, A_POS, false], [A_POS, P_POS, false], [V_POS, M_POS, false],
+          [V_POS, N_POS, false], [M_POS, N_POS, false], [P_POS, M_POS, false],
+          [Q_POS, N_POS, false], [P_POS, Q_POS, false],
+          [V_POS, D_POS, true],  [A_POS, D_POS, true],  [D_POS, Q_POS, true]
+        ];
+        mainEdges.forEach(([a, b, dashed]) => {
+          mainGroup.add(createEdgeLine(a, b, dashed ? 0x64748b : 0x1e293b, dashed, dashed ? 0.72 : 0.92));
+        });
+        scene.add(mainGroup);
+
+        // --- Cut-off Solid: PBCQNM (slides along CUT_OFFSET_VEC) ---
+        cutoffGroup = new THREE.Group();
+        cutoffGroup.add(createPolygonMesh([P_POS, B_POS, C_POS, Q_POS], 0xfde68a, 0.35)); // Base PBCQ
+        cutoffGroup.add(createPolygonMesh([P_POS, B_POS, M_POS], 0xf59e0b, 0.24));        // Front PBM
+        cutoffGroup.add(createPolygonMesh([Q_POS, C_POS, N_POS], 0xf59e0b, 0.18));        // Back QCN
+        cutoffGroup.add(createPolygonMesh([B_POS, C_POS, N_POS, M_POS], 0xf59e0b, 0.22)); // Sloped BCNM
+        cutoffGroup.add(createPolygonMesh([P_POS, Q_POS, N_POS, M_POS], 0x34d399, 0.16)); // Matching face
+
+        const cutEdges = [
+          [P_POS, B_POS, false], [B_POS, C_POS, false], [B_POS, M_POS, false],
+          [C_POS, N_POS, false], [M_POS, N_POS, false], [P_POS, M_POS, false],
+          [Q_POS, N_POS, false], [P_POS, Q_POS, false], [Q_POS, C_POS, true]
+        ];
+        cutEdges.forEach(([a, b, dashed]) => {
+          cutoffGroup.add(createEdgeLine(a, b, 0xb45309, dashed, 0.85));
+        });
+        scene.add(cutoffGroup);
+
+        // --- Highlight Group: △VAB (Part a) ---
+        highlightVabGroup = new THREE.Group();
+        highlightVabGroup.add(createPolygonMesh([V_POS, A_POS, B_POS], 0x4f46e5, 0.26));
+        highlightVabGroup.add(createCylinderEdge(V_POS, A_POS, 0.11, 0x4f46e5));
+        highlightVabGroup.add(createCylinderEdge(A_POS, B_POS, 0.11, 0x4f46e5));
+        highlightVabGroup.add(createCylinderEdge(V_POS, B_POS, 0.11, 0x4f46e5));
+        highlightVabGroup.add(createAngleArc(A_POS, V_POS, B_POS, 2.5, 0xd97706)); // 110°
+        highlightVabGroup.add(createAngleArc(V_POS, A_POS, B_POS, 3.2, 0x059669)); // 34.32°
+        highlightVabGroup.add(createAngleArc(B_POS, A_POS, V_POS, 3.2, 0xdc2626)); // 35.7°
+        scene.add(highlightVabGroup);
+
+        // --- Highlight Group: Trapezium PQNM bold edges ---
+        highlightPqnmGroup = new THREE.Group();
+        highlightPqnmGroup.add(createCylinderEdge(P_POS, Q_POS, 0.115, 0x059669));
+        highlightPqnmGroup.add(createCylinderEdge(M_POS, N_POS, 0.115, 0x059669));
+        highlightPqnmGroup.add(createCylinderEdge(P_POS, M_POS, 0.10, 0x0f766e));
+        highlightPqnmGroup.add(createCylinderEdge(Q_POS, N_POS, 0.10, 0x0f766e));
+        scene.add(highlightPqnmGroup);
+
+        // --- Perpendicular Height ME + Right-Angle Marker ---
+        heightLineGroup = new THREE.Group();
+        heightLineGroup.add(createCylinderEdge(M_POS, E_POS, 0.085, 0xdc2626));
+        const ra1 = E_POS.clone().add(M_POS.clone().sub(E_POS).normalize().multiplyScalar(0.95));
+        const ra3 = E_POS.clone().add(P_POS.clone().sub(E_POS).normalize().multiplyScalar(0.95));
+        const ra2 = ra1.clone().add(P_POS.clone().sub(E_POS).normalize().multiplyScalar(0.95));
+        heightLineGroup.add(createEdgeLine(ra1, ra2, 0xdc2626, false));
+        heightLineGroup.add(createEdgeLine(ra2, ra3, 0xdc2626, false));
+        scene.add(heightLineGroup);
+      }
+
+      // Build floating HTML vertex labels (shared by WebGL and 2D Canvas modes)
+      const labelsLayer = document.getElementById("labels-layer");
+      labelsLayer.innerHTML = "";
+      labelWorldDefs = [
+        { id: "V", pos: V_POS, text: "V", bg: "bg-indigo-600 text-white", isCut: false, off: [0, -18] },
+        { id: "A", pos: A_POS, text: "A", bg: "bg-slate-800 text-white", isCut: false, off: [-14, 14] },
+        { id: "D", pos: D_POS, text: "D", bg: "bg-slate-500 text-white", isCut: false, off: [-14, -10] },
+        { id: "P", pos: P_POS, text: "P", bg: "bg-emerald-600 text-white", isCut: false, off: [0, 16] },
+        { id: "Q", pos: Q_POS, text: "Q", bg: "bg-emerald-600 text-white", isCut: false, off: [-4, -16] },
+        { id: "M", pos: M_POS, text: "M", bg: "bg-emerald-700 text-white", isCut: false, off: [-14, -12] },
+        { id: "N", pos: N_POS, text: "N", bg: "bg-emerald-700 text-white", isCut: false, off: [-14, -14] },
+        { id: "E", pos: E_POS, text: "E", bg: "bg-rose-600 text-white", isCut: false, off: [12, 12] },
+        { id: "B", pos: B_POS, text: "B", bg: "bg-amber-600 text-white", isCut: true, off: [12, 14] },
+        { id: "C", pos: C_POS, text: "C", bg: "bg-amber-600 text-white", isCut: true, off: [14, -10] }
+      ];
+      labelEls = {};
+      labelWorldDefs.forEach(def => {
+        const el = document.createElement("div");
+        el.className = `vertex-label ${def.bg}`;
+        el.textContent = def.text;
+        labelsLayer.appendChild(el);
+        labelEls[def.id] = el;
+      });
+    }
+
+    // --- 2D Canvas 3D Software Renderer (used automatically when WebGL is disabled) ---
+    function project3Dto2D(pt, w, h) {
+      const v = pt.clone().applyMatrix4(camera.matrixWorldInverse);
+      if (v.z >= -0.05) return null; // behind camera
+      const p = pt.clone().project(camera);
+      return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h, depth: v.z };
+    }
+
+    function render2DCanvasFallback() {
+      const canvas = document.getElementById("three-canvas");
+      const wrapper = document.getElementById("canvas-wrapper");
+      if (!ctx2d || !canvas || !wrapper) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = wrapper.clientWidth || 500;
+      const h = wrapper.clientHeight || 420;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.clearRect(0, 0, w, h);
+
+      // Helper: draw 3D line
+      const drawSeg = (a, b, stroke, width = 1.6, dash = null) => {
+        const pa = project3Dto2D(a, w, h);
+        const pb = project3Dto2D(b, w, h);
+        if (!pa || !pb) return;
+        ctx2d.save();
+        ctx2d.beginPath();
+        ctx2d.moveTo(pa.x, pa.y);
+        ctx2d.lineTo(pb.x, pb.y);
+        ctx2d.strokeStyle = stroke;
+        ctx2d.lineWidth = width;
+        ctx2d.lineCap = "round";
+        if (dash) ctx2d.setLineDash(dash);
+        ctx2d.stroke();
+        ctx2d.restore();
+      };
+
+      // Subtle perspective ground grid on y = 0
+      for (let gx = -24; gx <= 24; gx += 6) {
+        drawSeg(new THREE.Vector3(gx, -0.02, -16), new THREE.Vector3(gx, -0.02, 16), "rgba(148,163,184,0.22)", 0.9);
+      }
+      for (let gz = -16; gz <= 16; gz += 4) {
+        drawSeg(new THREE.Vector3(-24, -0.02, gz), new THREE.Vector3(24, -0.02, gz), "rgba(148,163,184,0.22)", 0.9);
+      }
+
+      // Collect faces for painter's depth sort (far -> near)
+      const faces = [
+        { pts: [A_POS, P_POS, Q_POS, D_POS], fill: "rgba(226,232,240,0.52)" },
+        { pts: [V_POS, A_POS, D_POS],        fill: "rgba(203,213,225,0.34)" },
+        { pts: [V_POS, A_POS, P_POS, M_POS], fill: "rgba(99,102,241,0.16)"  },
+        { pts: [V_POS, D_POS, Q_POS, N_POS], fill: "rgba(148,163,184,0.16)" },
+        { pts: [V_POS, M_POS, N_POS],        fill: "rgba(99,102,241,0.14)"  }
+      ];
+
+      // Cut section PQNM highlight intensity
+      const hl = state.highlightMode;
+      const pqnmAlpha = (hl === "pqnm_area" || hl === "pqnm_height") ? 0.56 : hl === "pqnm_slant" ? 0.48 : 0.36;
+      faces.push({ pts: [P_POS, Q_POS, N_POS, M_POS], fill: `rgba(16,185,129,${pqnmAlpha})` });
+
+      // Highlight △VAB when active
+      if (hl === "vab") {
+        faces.push({ pts: [V_POS, A_POS, B_POS], fill: "rgba(79,70,229,0.28)" });
+      }
+
+      // Cut-off solid PBCQNM shifted by CUT_OFFSET_VEC * cutProgress
+      const shift = CUT_OFFSET_VEC.clone().multiplyScalar(state.cutProgress);
+      const showCut = state.showCutoff && (state.cutProgress > 0.01 || hl === "none" || hl === "vab");
+      if (showCut) {
+        const s = p => p.clone().add(shift);
+        faces.push(
+          { pts: [s(P_POS), s(B_POS), s(C_POS), s(Q_POS)], fill: "rgba(253,230,138,0.38)" },
+          { pts: [s(P_POS), s(B_POS), s(M_POS)],           fill: "rgba(245,158,11,0.25)"  },
+          { pts: [s(Q_POS), s(C_POS), s(N_POS)],           fill: "rgba(245,158,11,0.20)"  },
+          { pts: [s(B_POS), s(C_POS), s(N_POS), s(M_POS)], fill: "rgba(245,158,11,0.24)"  }
+        );
+      }
+
+      // Compute depths and sort back-to-front
+      const projectedFaces = [];
+      for (const f of faces) {
+        const projPts = f.pts.map(p => project3Dto2D(p, w, h));
+        if (projPts.some(p => !p)) continue;
+        const avgDepth = projPts.reduce((acc, p) => acc + p.depth, 0) / projPts.length;
+        projectedFaces.push({ projPts, fill: f.fill, avgDepth });
+      }
+      projectedFaces.sort((a, b) => a.avgDepth - b.avgDepth);
+
+      // Paint translucent faces
+      for (const f of projectedFaces) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(f.projPts[0].x, f.projPts[0].y);
+        for (let i = 1; i < f.projPts.length; i++) {
+          ctx2d.lineTo(f.projPts[i].x, f.projPts[i].y);
+        }
+        ctx2d.closePath();
+        ctx2d.fillStyle = f.fill;
+        ctx2d.fill();
+      }
+
+      // Main solid edges
+      drawSeg(V_POS, D_POS, "rgba(100,116,139,0.75)", 1.5, [5, 4]);
+      drawSeg(A_POS, D_POS, "rgba(100,116,139,0.75)", 1.5, [5, 4]);
+      drawSeg(D_POS, Q_POS, "rgba(100,116,139,0.75)", 1.5, [5, 4]);
+
+      drawSeg(V_POS, A_POS, "#1e293b", 2.0);
+      drawSeg(A_POS, P_POS, "#1e293b", 2.0);
+      drawSeg(V_POS, M_POS, "#1e293b", 2.0);
+      drawSeg(V_POS, N_POS, "#1e293b", 2.0);
+      drawSeg(M_POS, N_POS, "#059669", 2.2);
+      drawSeg(P_POS, Q_POS, "#059669", 2.2);
+      drawSeg(P_POS, M_POS, "#0f766e", 2.2);
+      drawSeg(Q_POS, N_POS, "#0f766e", 2.2);
+
+      // Cut-off edges
+      if (showCut) {
+        const s = p => p.clone().add(shift);
+        drawSeg(s(Q_POS), s(C_POS), "rgba(180,83,9,0.72)", 1.5, [5, 4]);
+        drawSeg(s(P_POS), s(B_POS), "#b45309", 1.8);
+        drawSeg(s(B_POS), s(C_POS), "#b45309", 1.8);
+        drawSeg(s(B_POS), s(M_POS), "#b45309", 1.8);
+        drawSeg(s(C_POS), s(N_POS), "#b45309", 1.8);
+        drawSeg(s(M_POS), s(N_POS), "#b45309", 1.8);
+        drawSeg(s(P_POS), s(M_POS), "#b45309", 1.8);
+        drawSeg(s(Q_POS), s(N_POS), "#b45309", 1.8);
+        drawSeg(s(P_POS), s(Q_POS), "#b45309", 1.8);
+      }
+
+      // Highlight △VAB edges & angle arcs
+      if (hl === "vab") {
+        drawSeg(V_POS, A_POS, "#4f46e5", 3.4);
+        drawSeg(A_POS, B_POS, "#4f46e5", 3.4);
+        drawSeg(V_POS, B_POS, "#4f46e5", 3.4);
+
+        const drawArc = (vtx, pA, pB, r, col) => {
+          const vA = new THREE.Vector3().subVectors(pA, vtx).normalize();
+          const vB = new THREE.Vector3().subVectors(pB, vtx).normalize();
+          const ang = vA.angleTo(vB);
+          const axis = new THREE.Vector3().crossVectors(vA, vB).normalize();
+          for (let i = 0; i < 18; i++) {
+            const q1 = new THREE.Quaternion().setFromAxisAngle(axis, (ang * i) / 18);
+            const q2 = new THREE.Quaternion().setFromAxisAngle(axis, (ang * (i + 1)) / 18);
+            drawSeg(
+              vA.clone().applyQuaternion(q1).multiplyScalar(r).add(vtx),
+              vA.clone().applyQuaternion(q2).multiplyScalar(r).add(vtx),
+              col, 2.4
+            );
+          }
+        };
+        drawArc(A_POS, V_POS, B_POS, 2.5, "#d97706");
+        drawArc(V_POS, A_POS, B_POS, 3.2, "#059669");
+        drawArc(B_POS, A_POS, V_POS, 3.2, "#dc2626");
+      }
+
+      // Highlight PQNM edges strongly
+      if (["pqnm_edges", "pqnm_slant", "pqnm_height", "pqnm_area"].includes(hl)) {
+        drawSeg(P_POS, Q_POS, "#059669", 3.2);
+        drawSeg(M_POS, N_POS, "#059669", 3.2);
+        drawSeg(P_POS, M_POS, "#0f766e", 2.9);
+        drawSeg(Q_POS, N_POS, "#0f766e", 2.9);
+      }
+
+      // Height ME & right-angle marker
+      const showME = state.showHeight && (state.cutProgress > 0.15 || ["pqnm_height", "pqnm_area"].includes(hl));
+      if (showME) {
+        drawSeg(M_POS, E_POS, "#dc2626", 2.8, [6, 4]);
+        const ra1 = E_POS.clone().add(M_POS.clone().sub(E_POS).normalize().multiplyScalar(0.95));
+        const ra3 = E_POS.clone().add(P_POS.clone().sub(E_POS).normalize().multiplyScalar(0.95));
+        const ra2 = ra1.clone().add(P_POS.clone().sub(E_POS).normalize().multiplyScalar(0.95));
+        drawSeg(ra1, ra2, "#dc2626", 2.0);
+        drawSeg(ra2, ra3, "#dc2626", 2.0);
+      }
+    }
+
+    function update3DVisibilityAndLabels() {
+      const shift = CUT_OFFSET_VEC.clone().multiplyScalar(state.cutProgress);
+      const hl = state.highlightMode;
+      const showCutMesh = state.showCutoff && (state.cutProgress > 0.01 || hl === "none" || hl === "vab");
+      const showME = state.showHeight && (state.cutProgress > 0.15 || hl === "pqnm_height" || hl === "pqnm_area");
+
+      if (!useCanvasFallback && cutoffGroup) {
+        cutoffGroup.position.copy(shift);
+        cutoffGroup.visible = showCutMesh;
+        highlightVabGroup.visible = (hl === "vab");
+        highlightPqnmGroup.visible = ["pqnm_edges", "pqnm_slant", "pqnm_height", "pqnm_area"].includes(hl);
+        heightLineGroup.visible = showME;
+        if (pqnmFaceMesh) {
+          pqnmFaceMesh.material.opacity = (hl === "pqnm_area" || hl === "pqnm_height") ? 0.62 : hl === "pqnm_slant" ? 0.48 : 0.34;
+        }
+      }
+
+      // Project floating HTML vertex labels
+      const wrapper = document.getElementById("canvas-wrapper");
+      const w = wrapper.clientWidth || 1;
+      const h = wrapper.clientHeight || 1;
+      const tmp = new THREE.Vector3();
+
+      labelWorldDefs.forEach(def => {
+        const el = labelEls[def.id];
+        if (!el) return;
+
+        let visible = state.showLabels;
+        if (def.id === "E" && !showME) visible = false;
+        if (def.isCut && !state.showCutoff && state.cutProgress > 0.05) visible = false;
+
+        if (!visible) {
+          el.style.opacity = "0";
+          return;
+        }
+
+        tmp.copy(def.pos);
+        if (def.isCut) tmp.add(shift);
+        tmp.project(camera);
+
+        if (tmp.z > 1) {
+          el.style.opacity = "0";
+          return;
+        }
+        const x = (tmp.x * 0.5 + 0.5) * w + def.off[0];
+        const y = (-tmp.y * 0.5 + 0.5) * h + def.off[1];
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.opacity = "1";
+      });
+    }
+
+    function applyCameraPosition() {
+      const sp = Math.sin(camState.phi);
+      camera.position.set(
+        camState.target.x + camState.radius * sp * Math.sin(camState.theta),
+        camState.target.y + camState.radius * Math.cos(camState.phi),
+        camState.target.z + camState.radius * sp * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.target);
+      camera.updateMatrixWorld(true);
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    }
+
+    function animateLoop() {
+      requestAnimationFrame(animateLoop);
+
+      // Smooth cut-off separation interpolation
+      const cutDiff = state.targetCut - state.cutProgress;
+      if (Math.abs(cutDiff) > 0.002) {
+        state.cutProgress += cutDiff * 0.1;
+        syncSliderUI();
+      } else if (state.cutProgress !== state.targetCut) {
+        state.cutProgress = state.targetCut;
+        state.animatingCut = false;
+        syncSliderUI();
+      }
+
+      // Smooth camera transition toward preset goal
+      if (camState.lerpActive && !camState.isDragging) {
+        camState.theta  += (camState.goalTheta  - camState.theta)  * 0.1;
+        camState.phi    += (camState.goalPhi    - camState.phi)    * 0.1;
+        camState.radius += (camState.goalRadius - camState.radius) * 0.1;
+        camState.target.lerp(camState.goalTarget, 0.1);
+        if (
+          Math.abs(camState.goalTheta - camState.theta) < 0.003 &&
+          Math.abs(camState.goalPhi - camState.phi) < 0.003 &&
+          Math.abs(camState.goalRadius - camState.radius) < 0.08 &&
+          camState.target.distanceTo(camState.goalTarget) < 0.08
+        ) {
+          camState.lerpActive = false;
+        }
+      } else if (state.autoRotate && !camState.isDragging) {
+        camState.theta += 0.0045;
+      }
+
+      applyCameraPosition();
+      update3DVisibilityAndLabels();
+
+      if (useCanvasFallback) {
+        render2DCanvasFallback();
+      } else if (renderer && scene) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    function handleResize() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      if (!wrapper || !camera) return;
+      const w = wrapper.clientWidth || 500;
+      const h = wrapper.clientHeight || 420;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      if (renderer && !useCanvasFallback) {
+        renderer.setSize(w, h, false);
+      }
+    }
+
+    /* =========================================================================
+       6. CAMERA & UI SYNCHRONIZATION
+       ========================================================================= */
+    function goToPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      camState.goalTheta = p.theta;
+      camState.goalPhi = p.phi;
+      camState.goalRadius = p.radius;
+      camState.goalTarget.set(p.target[0], p.target[1], p.target[2]);
+      camState.lerpActive = true;
+      state.targetCut = p.cut;
+      state.highlightMode = p.highlight;
+      state.chipKey = p.chip;
+      updateFocusChip();
+    }
+
+    function focusStep(index) {
+      const steps = I18N[state.lang].steps;
+      if (index < 0) index = 0;
+      if (index >= steps.length) index = steps.length - 1;
+      state.activeStepIndex = index;
+
+      const s = steps[index];
+      const p = PRESETS[s.preset];
+      if (p) {
+        camState.goalTheta = p.theta;
+        camState.goalPhi = p.phi;
+        camState.goalRadius = p.radius;
+        camState.goalTarget.set(p.target[0], p.target[1], p.target[2]);
+        camState.lerpActive = true;
+      }
+      state.targetCut = s.cutTarget;
+      state.highlightMode = s.highlight;
+      state.chipKey = s.chipKey;
+      updateFocusChip();
+
+      // Update active card highlight & scroll into view smoothly
+      document.querySelectorAll(".step-card").forEach(card => {
+        const isCurrent = card.dataset.stepId === s.id;
+        card.classList.toggle("active-step", isCurrent);
+      });
+      const indicator = document.getElementById("step-indicator");
+      if (indicator) indicator.textContent = `${index + 1} / ${steps.length}`;
+    }
+
+    function updateFocusChip() {
+      const t = I18N[state.lang];
+      const el = document.getElementById("focus-chip-text");
+      if (el) el.textContent = t.focusChips[state.chipKey] || t.focusChips.overview;
+    }
+
+    function syncSliderUI() {
+      const pct = Math.round(state.cutProgress * 100);
+      const slider = document.getElementById("cut-slider");
+      const label = document.getElementById("cut-percent");
+      const animBtn = document.getElementById("btn-animate-cut");
+      const t = I18N[state.lang];
+      if (slider) slider.value = String(pct);
+      if (label) label.textContent = `${pct}%`;
+      if (animBtn) animBtn.textContent = state.targetCut > 0.5 ? t.animJoin : t.animCut;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("opacity-0", "translate-y-4");
+      toast.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toast._hideTimer);
+      toast._hideTimer = setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-4");
+        toast.classList.remove("opacity-100", "translate-y-0");
+      }, 2400);
+    }
+
+    /* =========================================================================
+       7. RENDER BILINGUAL UI & STEPS
+       ========================================================================= */
+    function renderUI() {
+      const t = I18N[state.lang];
+      document.documentElement.lang = state.lang === "zh" ? "zh-Hant" : "en";
+
+      // Header & Controls
+      document.getElementById("app-title").textContent = t.title;
+      document.getElementById("app-subtitle").textContent = t.subtitle;
+      document.getElementById("lbl-lang").textContent = t.langBtn;
+      document.getElementById("lbl-walkthrough").textContent = state.walkthroughTimer ? t.stopWalk : t.walkthrough;
+      document.getElementById("lbl-copy").textContent = t.copy;
+      document.getElementById("canvas-title").textContent = t.canvasTitle;
+      document.getElementById("lbl-orbit").textContent = t.orbit;
+      document.getElementById("lbl-reset").textContent = t.reset;
+      document.getElementById("canvas-hint").textContent = t.hint;
+      document.getElementById("lbl-cut-slider").textContent = t.cutSlider;
+      document.getElementById("lbl-show-labels").textContent = t.showLabels;
+      document.getElementById("lbl-show-height").textContent = t.showHeight;
+      document.getElementById("lbl-show-cutoff").textContent = t.showCutoff;
+      document.getElementById("legend-vab").textContent = t.legendVab;
+      document.getElementById("legend-pqnm").textContent = t.legendPqnm;
+      document.getElementById("legend-cut").textContent = t.legendCut;
+      document.getElementById("stat-lbl-1").textContent = t.stat1;
+      document.getElementById("stat-lbl-2").textContent = t.stat2;
+      document.getElementById("stat-lbl-3").textContent = t.stat3;
+      document.getElementById("tip-text").textContent = t.tip;
+
+      // Preset buttons
+      document.querySelectorAll(".preset-btn").forEach(btn => {
+        btn.textContent = t.presets[btn.dataset.preset] || "";
+      });
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const key = btn.dataset.tab;
+        btn.textContent = key === "all" ? t.tabAll : key === "a" ? t.tabA : t.tabB;
+        const active = state.tab === key;
+        btn.classList.toggle("bg-indigo-600", active);
+        btn.classList.toggle("text-white", active);
+        btn.classList.toggle("text-slate-600", !active);
+      });
+
+      // Problem Statement & Footer
+      document.getElementById("problem-stem").innerHTML = renderMathHTML(t.problemStem);
+      document.getElementById("problem-part-a").innerHTML = renderMathHTML(t.problemA);
+      document.getElementById("problem-part-b").innerHTML = renderMathHTML(t.problemB);
+      document.getElementById("footer-note").innerHTML = renderMathHTML(t.footer);
+
+      updateFocusChip();
+      syncSliderUI();
+      renderSteps();
+    }
+
+    function renderSteps() {
+      const t = I18N[state.lang];
+      const container = document.getElementById("steps-container");
+      const currentStepId = t.steps[state.activeStepIndex]?.id;
+
+      const visibleSteps = t.steps.filter(s => state.tab === "all" || s.part === state.tab);
+
+      container.innerHTML = visibleSteps.map(s => {
+        const idxGlobal = t.steps.findIndex(item => item.id === s.id);
+        const badgeCls = s.accent === "indigo"
+          ? "bg-indigo-50 text-indigo-700 ring-indigo-200"
+          : s.accent === "teal"
+            ? "bg-teal-50 text-teal-700 ring-teal-200"
+            : "bg-emerald-50 text-emerald-700 ring-emerald-200";
+        const isCurrent = s.id === currentStepId;
+
+        const bodyHtml = s.body.map(line => `<div class="leading-relaxed">${renderMathHTML(line)}</div>`).join("");
+        const diagramHtml = s.diagram === "vab" ? buildVabSvg(t) : s.diagram === "trap" ? buildTrapSvg(t) : "";
+        const compHtml = s.comparison ? buildComparisonBar(t) : "";
+        const pillHtml = s.resultPill
+          ? `<div class="mt-3 inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-extrabold text-slate-900 shadow-sm">${renderMathHTML(s.resultPill)}</div>`
+          : "";
+
+        return `
+          <article data-step-id="${s.id}" data-global-idx="${idxGlobal}"
+            class="step-card cursor-pointer rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-5 ${isCurrent ? "active-step" : ""}">
+            <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${badgeCls}">${s.badge}</span>
+                <h2 class="text-sm font-extrabold text-slate-900 sm:text-base">${renderMathHTML(s.title)}</h2>
+              </div>
+              <span class="rounded-lg bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">3D</span>
+            </div>
+            <div class="space-y-1.5 text-sm text-slate-700">
+              ${bodyHtml}
+            </div>
+            ${diagramHtml}
+            ${compHtml}
+            ${pillHtml}
+          </article>
+        `;
+      }).join("");
+
+      // Attach click handlers to every step card
+      container.querySelectorAll(".step-card").forEach(card => {
+        card.addEventListener("click", () => {
+          stopWalkthrough();
+          focusStep(Number(card.dataset.globalIdx));
+        });
+      });
+
+      const indicator = document.getElementById("step-indicator");
+      if (indicator) indicator.textContent = `${state.activeStepIndex + 1} / ${t.steps.length}`;
+    }
+
+    function stopWalkthrough() {
+      if (state.walkthroughTimer) {
+        clearInterval(state.walkthroughTimer);
+        state.walkthroughTimer = null;
+        document.getElementById("lbl-walkthrough").textContent = I18N[state.lang].walkthrough;
+        document.getElementById("icon-walk-play").innerHTML = `<path d="M8 5v14l11-7z"></path>`;
+      }
+    }
+
+    function toggleWalkthrough() {
+      if (state.walkthroughTimer) {
+        stopWalkthrough();
+        return;
+      }
+      state.tab = "all";
+      renderUI();
+      focusStep(0);
+      document.getElementById("lbl-walkthrough").textContent = I18N[state.lang].stopWalk;
+      document.getElementById("icon-walk-play").innerHTML = `<rect x="6" y="6" width="12" height="12" rx="1"></rect>`;
+      state.walkthroughTimer = setInterval(() => {
+        const next = state.activeStepIndex + 1;
+        if (next >= I18N[state.lang].steps.length) {
+          stopWalkthrough();
+          return;
+        }
+        focusStep(next);
+        const card = document.querySelector(`.step-card[data-global-idx="${next}"]`);
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 3800);
+    }
+
+    /* =========================================================================
+       8. EVENT BINDINGS (Mouse, Touch Drag, Pinch-to-Zoom, Buttons)
+       ========================================================================= */
+    function bindEvents() {
+      // Language toggle
+      document.getElementById("btn-lang").addEventListener("click", () => {
+        state.lang = state.lang === "en" ? "zh" : "en";
+        renderUI();
+      });
+
+      // Walkthrough button
+      document.getElementById("btn-walkthrough").addEventListener("click", toggleWalkthrough);
+
+      // Copy summary (uses execCommand('copy') for iframe safety)
+      document.getElementById("btn-copy").addEventListener("click", () => {
+        const ta = document.createElement("textarea");
+        ta.value = I18N[state.lang].copyText;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast(I18N[state.lang].copiedToast);
+        } catch (_) {
+          showToast("Copy unavailable in this browser.");
+        }
+        document.body.removeChild(ta);
+      });
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.tab = btn.dataset.tab;
+          renderUI();
+        });
+      });
+
+      // Prev / Next Step buttons
+      document.getElementById("btn-prev-step").addEventListener("click", () => {
+        stopWalkthrough();
+        focusStep(state.activeStepIndex - 1);
+      });
+      document.getElementById("btn-next-step").addEventListener("click", () => {
+        stopWalkthrough();
+        focusStep(state.activeStepIndex + 1);
+      });
+
+      // 3D Preset buttons
+      document.querySelectorAll(".preset-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          stopWalkthrough();
+          goToPreset(btn.dataset.preset);
+        });
+      });
+
+      // Cut slider & animate button
+      document.getElementById("cut-slider").addEventListener("input", e => {
+        stopWalkthrough();
+        const val = Number(e.target.value) / 100;
+        state.cutProgress = val;
+        state.targetCut = val;
+        syncSliderUI();
+      });
+      document.getElementById("btn-animate-cut").addEventListener("click", () => {
+        stopWalkthrough();
+        state.targetCut = state.targetCut > 0.5 ? 0 : 1;
+        state.animatingCut = true;
+        if (state.targetCut === 1 && state.highlightMode === "none") {
+          state.highlightMode = "pqnm_edges";
+        }
+        syncSliderUI();
+      });
+
+      // Display toggles
+      document.getElementById("toggle-labels").addEventListener("change", e => { state.showLabels = e.target.checked; });
+      document.getElementById("toggle-height").addEventListener("change", e => { state.showHeight = e.target.checked; });
+      document.getElementById("toggle-ghost").addEventListener("change", e => { state.showCutoff = e.target.checked; });
+
+      // Orbit / Zoom / Reset buttons
+      document.getElementById("btn-autorotate").addEventListener("click", e => {
+        state.autoRotate = !state.autoRotate;
+        e.currentTarget.classList.toggle("bg-indigo-600", state.autoRotate);
+        e.currentTarget.classList.toggle("text-white", state.autoRotate);
+        e.currentTarget.classList.toggle("border-indigo-600", state.autoRotate);
+      });
+      document.getElementById("btn-zoom-in").addEventListener("click", () => {
+        camState.lerpActive = false;
+        camState.radius = Math.max(14, camState.radius - 4.5);
+      });
+      document.getElementById("btn-zoom-out").addEventListener("click", () => {
+        camState.lerpActive = false;
+        camState.radius = Math.min(82, camState.radius + 4.5);
+      });
+      document.getElementById("btn-reset-view").addEventListener("click", () => {
+        stopWalkthrough();
+        goToPreset("overview");
+      });
+
+      // Pointer drag (mouse + touch) and wheel/pinch zoom
+      const wrapper = document.getElementById("canvas-wrapper");
+      let lastX = 0;
+      let lastY = 0;
+      let pinchDist = null;
+
+      wrapper.addEventListener("mousedown", e => {
+        camState.isDragging = true;
+        camState.lerpActive = false;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+      window.addEventListener("mousemove", e => {
+        if (!camState.isDragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        camState.theta -= dx * 0.008;
+        camState.phi = Math.max(0.18, Math.min(Math.PI * 0.495, camState.phi - dy * 0.008));
+      });
+      window.addEventListener("mouseup", () => { camState.isDragging = false; });
+
+      wrapper.addEventListener("wheel", e => {
+        e.preventDefault();
+        camState.lerpActive = false;
+        camState.radius = Math.max(14, Math.min(82, camState.radius + e.deltaY * 0.04));
+      }, { passive: false });
+
+      wrapper.addEventListener("touchstart", e => {
+        camState.lerpActive = false;
+        if (e.touches.length === 1) {
+          camState.isDragging = true;
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+          pinchDist = null;
+        } else if (e.touches.length === 2) {
+          camState.isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          pinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+
+      wrapper.addEventListener("touchmove", e => {
+        if (e.touches.length === 1 && camState.isDragging) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - lastX;
+          const dy = e.touches[0].clientY - lastY;
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+          camState.theta -= dx * 0.009;
+          camState.phi = Math.max(0.18, Math.min(Math.PI * 0.495, camState.phi - dy * 0.009));
+        } else if (e.touches.length === 2 && pinchDist !== null) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const d = Math.hypot(dx, dy);
+          camState.radius = Math.max(14, Math.min(82, camState.radius - (d - pinchDist) * 0.14));
+          pinchDist = d;
+        }
+      }, { passive: false });
+
+      wrapper.addEventListener("touchend", () => {
+        camState.isDragging = false;
+        pinchDist = null;
+      });
+
+      window.addEventListener("resize", handleResize);
+    }
+
+    /* =========================================================================
+       9. BOOTSTRAP ON WINDOW LOAD (UI initialized before 3D for maximum resilience)
+       ========================================================================= */
+    window.onload = function () {
+      bindEvents();
+      renderUI();
+      try {
+        initThreeScene();
+        handleResize();
+        applyCameraPosition();
+        animateLoop();
+      } catch (err) {
+        console.error("3D initialization fallback notice:", err);
+      }
+    };
+  </script>
+</body>
+</html>
